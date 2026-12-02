@@ -72,39 +72,15 @@ export default function OrganizationSearchPage() {
       }
 
       try {
-        console.log('Fetching organization data for:', organization);
-        
-        // Debug: Tüm organizasyonları listele
-        const { data: allOrgs, error: listError } = await supabase
-          .from('organizations')
-          .select('slug, name');
-        
-        if (!listError) {
-          console.log('Available organizations in database:', allOrgs);
-        }
-        
         const { data, error: orgError } = await supabase
           .from('organizations')
           .select('slug, name, description, logo, primary_color, secondary_color, website')
           .eq('slug', organization.trim())
           .single();
 
-        console.log('Organization query result:', { data, error: orgError });
-        console.log('Organization slug being searched:', organization.trim());
-        console.log('Supabase query details:', {
-          table: 'organizations',
-          select: 'slug, name, description, logo, primary_color, secondary_color, website',
-          where: `slug = '${organization.trim()}'`
-        });
-
         if (orgError || !data) {
-          console.error('Organization not found:', orgError);
-          console.error('Organization slug not found in database:', organization.trim());
-          
           // Check if this might be a certificate number instead of organization slug
           if (looksLikeCertificateNumber(organization.trim())) {
-            console.log('🔍 Organization not found, but looks like certificate number. Checking...');
-            
             try {
               // Try to find the organization for this certificate
               const { data: certData, error: certError } = await supabase
@@ -114,20 +90,11 @@ export default function OrganizationSearchPage() {
                 .single();
               
               if (certData && !certError && certData.organization_slug) {
-                console.log('✅ Found organization for certificate, redirecting:', {
-                  certificate: organization,
-                  organization: certData.organization_slug
-                });
-                
                 // Redirect to the correct URL
                 router.replace(`/${certData.organization_slug}/${organization}`);
                 return;
-              } else {
-                console.log('❌ No organization found for certificate:', organization);
               }
-            } catch (certErr) {
-              console.error('Error checking certificate:', certErr);
-            }
+            } catch {}
           }
           
           setError('Organizasyon bulunamadı.');

@@ -23,7 +23,6 @@ import {
   Mail,
   Linkedin
 } from 'lucide-react';
-import { supabase } from '@/lib/supabase-client';
 import Link from 'next/link';
 import OrganizationHeader from './header/OrganizationHeader';
 import OrganizationFooter from './header/OrganizationFooter';
@@ -128,64 +127,31 @@ export default function SpecialCertificatePage() {
       }
 
       try {
-        // Sertifika bilgilerini al
-        const { data: certData, error: certError } = await supabase
-          .from('certificates')
-          .select('*')
-          .eq('certificatenumber', certificatenumber.trim())
-          .eq('organization_slug', organizationSlug.trim())
-          .maybeSingle();
-
-        if (certError) {
-          console.error('Sertifika sorgu hatası:', certError);
-          // Eğer birden fazla satır varsa özel mesaj göster
-          if (certError.code === 'PGRST116' || certError.message?.includes('multiple')) {
-            setError('Bu sertifika numarası için birden fazla kayıt bulundu. Lütfen yönetici ile iletişime geçin.');
-          } else {
-            setError('Sertifika bulunamadı. Lütfen sertifika numarasını ve organizasyonu kontrol edin.');
-          }
-          setLoading(false);
-          return;
-        }
-
-        if (!certData) {
+        const response = await fetch(
+          `/api/public/certificates/${encodeURIComponent(organizationSlug.trim())}/${encodeURIComponent(certificatenumber.trim())}`,
+          { cache: 'no-store' }
+        );
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.certificate) {
           setError('Sertifika bulunamadı. Lütfen sertifika numarasını ve organizasyonu kontrol edin.');
           setLoading(false);
           return;
         }
+        const certificateData = payload.certificate as Certificate;
+        const orgData = payload.organization as Certificate['organizations'] | null;
 
-        // Organizasyon bilgilerini al
-        const { data: orgData, error: orgError } = await supabase
-          .from('organizations')
-          .select('name, primary_color, secondary_color, logo, website')
-          .eq('slug', organizationSlug.trim())
-          .maybeSingle();
-
-        if (orgData && !orgError) {
-          certData.organizations = orgData;
+        if (orgData) {
+          certificateData.organizations = orgData;
           if (orgData.primary_color) {
             setOrgColor(orgData.primary_color);
             document.documentElement.style.setProperty('--org-primary', orgData.primary_color);
           }
         }
 
-        setCertificate(certData);
+        setCertificate(certificateData);
+        setOtherCertificates((payload.otherCertificates || []) as OtherCertificate[]);
 
-        // Aynı kişinin diğer sertifikalarını al
-        const { data: otherCerts, error: otherError } = await supabase
-          .from('certificates')
-          .select('certificatenumber, coursename, issuedate, organization_slug')
-          .eq('organization_slug', organizationSlug.trim())
-          .eq('fullname', certData.fullname)
-          .neq('certificatenumber', certificatenumber)
-          .order('issuedate', { ascending: false });
-
-        if (otherCerts && !otherError) {
-          setOtherCertificates(otherCerts);
-        }
-
-      } catch (err) {
-        console.error('Genel hata:', err);
+      } catch {
         setError('Veri alınırken bir hata oluştu.');
       } finally {
         setLoading(false);

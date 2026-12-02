@@ -34,15 +34,6 @@ export default function OrganizationHeader() {
       if (!organization) return;
 
       try {
-        // Debug: Tüm organizasyonları listele
-        const { data: allOrgs, error: listError } = await supabase
-          .from('organizations')
-          .select('slug, name');
-        
-        if (!listError) {
-          console.log('Available organizations in database:', allOrgs);
-        }
-        
         const { data } = await supabase
           .from('organizations')
           .select('slug, name, description, logo, primary_color, secondary_color, website')
@@ -50,13 +41,10 @@ export default function OrganizationHeader() {
           .single();
 
         if (data) {
-          console.log('Organization data found:', data);
           setOrgData(data);
           if (data.primary_color) {
             setOrgColor(data.primary_color);
           }
-        } else {
-          console.log('No organization data found for slug:', organization.trim());
         }
       } catch (err) {
         console.error('Error fetching organization data:', err);

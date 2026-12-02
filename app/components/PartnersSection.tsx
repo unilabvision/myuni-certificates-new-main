@@ -19,7 +19,7 @@ export default function PartnersSection() {
       try {
         const { data, error } = await supabase
           .from('partners')
-          .select('*')
+          .select('id,name,website_url,logo_url')
           .order('created_at', { ascending: true });
 
         if (error) {

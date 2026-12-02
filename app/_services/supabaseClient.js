@@ -23,13 +23,17 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   }
 });
 
+const COURSE_FIELDS = 'id,slug,title,description,instructor_name,instructor_description,instructor_email,instructor_linkedin,duration,level,price,original_price,thumbnail_url,is_active,created_at,updated_at';
+const ENROLLMENT_FIELDS = 'id,user_id,course_id,enrolled_at,progress_percentage,is_active,tier_id,created_at,updated_at';
+const DISCOUNT_CODE_FIELDS = 'id,code,discount_type,discount_value,valid_from,valid_until,usage_limit,used_count,applicable_courses,is_active,created_at,updated_at';
+
 // Database helper functions
 export const dbHelpers = {
   // Kurs bilgilerini al
   async getCourse(courseId) {
     const { data, error } = await supabase
       .from('myuni_courses')
-      .select('*')
+      .select(COURSE_FIELDS)
       .eq('id', courseId)
       .eq('is_active', true)
       .single();
@@ -122,7 +126,7 @@ export const dbHelpers = {
   async getAllCourses(limit = null) {
     let query = supabase
       .from('myuni_courses')
-      .select('*')
+      .select(COURSE_FIELDS)
       .eq('is_active', true)
       .order('created_at', { ascending: false });
     
@@ -144,7 +148,7 @@ export const dbHelpers = {
   async getCourseBySlug(slug) {
     const { data, error } = await supabase
       .from('myuni_courses')
-      .select('*')
+      .select(COURSE_FIELDS)
       .eq('slug', slug)
       .eq('is_active', true)
       .single();
@@ -162,7 +166,7 @@ export const dbHelpers = {
     let query = supabase
       .from('myuni_enrollments')
       .select(`
-        *,
+        ${ENROLLMENT_FIELDS},
         myuni_courses (
           id,
           title,
@@ -230,7 +234,7 @@ export const dbHelpers = {
         progress_percentage: 0,
         is_active: true
       })
-      .select()
+      .select(ENROLLMENT_FIELDS)
       .single();
     
     if (error) {
@@ -252,7 +256,7 @@ export const dbHelpers = {
       .eq('user_id', userId)
       .eq('course_id', courseId)
       .eq('is_active', true)
-      .select()
+      .select(ENROLLMENT_FIELDS)
       .single();
     
     if (error) {
@@ -267,7 +271,7 @@ export const dbHelpers = {
   async getDiscountCodes(activeOnly = true) {
     let query = supabase
       .from('discount_codes')
-      .select('*')
+      .select(DISCOUNT_CODE_FIELDS)
       .order('created_at', { ascending: false });
     
     if (activeOnly) {
@@ -289,7 +293,7 @@ export const dbHelpers = {
   async validateDiscountCode(code, courseId = null) {
     const { data, error } = await supabase
       .from('discount_codes')
-      .select('*')
+      .select(DISCOUNT_CODE_FIELDS)
       .eq('code', code.toUpperCase())
       .gte('valid_until', new Date().toISOString().split('T')[0])
       .single();
@@ -314,13 +318,13 @@ export const dbHelpers = {
     // Toplam aktif kurs sayısı
     const { count: totalCourses } = await supabase
       .from('myuni_courses')
-      .select('*', { count: 'exact', head: true })
+      .select('id', { count: 'exact', head: true })
       .eq('is_active', true);
     
     // Toplam kayıt sayısı
     const { count: totalEnrollments } = await supabase
       .from('myuni_enrollments')
-      .select('*', { count: 'exact', head: true })
+      .select('id', { count: 'exact', head: true })
       .eq('is_active', true);
     
     // Toplam öğrenci sayısı (unique users)

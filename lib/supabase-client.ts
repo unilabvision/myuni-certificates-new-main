@@ -2,8 +2,11 @@
 
 import { createClient } from '@supabase/supabase-js'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_IDENTITY_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseAnonKey =
+  process.env.NEXT_PUBLIC_SUPABASE_IDENTITY_PUBLISHABLE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
 // Client-side client (user access)
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)

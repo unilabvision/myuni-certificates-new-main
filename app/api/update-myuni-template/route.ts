@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabase';
+import { CERTIFICATE_TEMPLATE_SELECT } from '@/lib/certificate-select';
 
 export async function POST() {
   try {
-    console.log('MyUNI template güncelleniyor...');
-    
     // Yeni design settings - description_position aktif, course_name_position eklendi
     const newDesignSettings = {
       "fonts": {
@@ -107,7 +106,7 @@ export async function POST() {
       })
       .eq('organization_slug', 'myuni')
       .eq('is_default', true)
-      .select()
+      .select(CERTIFICATE_TEMPLATE_SELECT)
       .single();
     
     if (error) {
@@ -117,8 +116,6 @@ export async function POST() {
         error: error.message
       }, { status: 500 });
     }
-    
-    console.log('MyUNI template güncellendi:', data);
     
     return NextResponse.json({
       success: true,

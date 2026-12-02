@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabase';
+import { CERTIFICATE_SELECT } from '@/lib/certificate-select';
 
 export async function POST() {
   try {
-    console.log('Test sertifikası güncelleniyor...');
-    
     // Test sertifikasını bul ve güncelle
     const { data: certificates, error: fetchError } = await supabase
       .from('certificates')
-      .select('*')
+      .select(CERTIFICATE_SELECT)
       .limit(1);
     
     if (fetchError || !certificates || certificates.length === 0) {
@@ -20,8 +19,6 @@ export async function POST() {
     }
     
     const certificate = certificates[0];
-    console.log('Güncellenecek sertifika:', certificate.id);
-    
     // Yeni alanları güncelle
     const { data, error } = await supabase
       .from('certificates')
@@ -30,7 +27,7 @@ export async function POST() {
         signature: 'Dr. Ahmet Yılmaz - Kurs Eğitmeni'
       })
       .eq('id', certificate.id)
-      .select()
+      .select('id,certificatenumber,description,signature,course_name_position')
       .single();
     
     if (error) {
@@ -40,8 +37,6 @@ export async function POST() {
         error: error.message
       }, { status: 500 });
     }
-    
-    console.log('Test sertifikası güncellendi:', data);
     
     return NextResponse.json({
       success: true,

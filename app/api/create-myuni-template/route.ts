@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabase';
+import { CERTIFICATE_TEMPLATE_SELECT } from '@/lib/certificate-select';
 
 export async function POST() {
   try {
-    console.log('MyUNI template oluşturuluyor...');
-    
     // MyUNI için design settings (Massive Bioinformatics ile aynı)
     const designSettings = {
       "fonts": {
@@ -91,7 +90,7 @@ export async function POST() {
     // Önce mevcut template var mı kontrol et
     const { data: existingTemplate } = await supabase
       .from('certificate_templates')
-      .select('*')
+      .select(CERTIFICATE_TEMPLATE_SELECT)
       .eq('organization_slug', 'myuni')
       .eq('is_default', true)
       .single();
@@ -108,7 +107,7 @@ export async function POST() {
           updated_at: new Date().toISOString()
         })
         .eq('id', existingTemplate.id)
-        .select()
+        .select(CERTIFICATE_TEMPLATE_SELECT)
         .single();
       
       if (error) {
@@ -118,8 +117,6 @@ export async function POST() {
           error: error.message
         }, { status: 500 });
       }
-      
-      console.log('Mevcut MyUNI template güncellendi:', data);
       
       return NextResponse.json({
         success: true,
@@ -143,7 +140,7 @@ export async function POST() {
           is_default: true,
           design_settings: JSON.stringify(designSettings)
         }])
-        .select()
+        .select(CERTIFICATE_TEMPLATE_SELECT)
         .single();
       
       if (error) {
@@ -153,8 +150,6 @@ export async function POST() {
           error: error.message
         }, { status: 500 });
       }
-      
-      console.log('Yeni MyUNI template oluşturuldu:', data);
       
       return NextResponse.json({
         success: true,

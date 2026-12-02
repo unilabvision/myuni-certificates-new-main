@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabase';
+import { CERTIFICATE_TEMPLATE_SELECT } from '@/lib/certificate-select';
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,8 +12,6 @@ export async function POST(request: NextRequest) {
         error: 'Organization slug gerekli'
       }, { status: 400 });
     }
-    
-    console.log('Template güncelleniyor:', organizationSlug);
     
     // Massive Bioinformatics için design settings
     const designSettings = {
@@ -106,7 +105,7 @@ export async function POST(request: NextRequest) {
       })
       .eq('organization_slug', organizationSlug)
       .eq('is_default', true)
-      .select()
+      .select(CERTIFICATE_TEMPLATE_SELECT)
       .single();
     
     if (error) {
@@ -116,8 +115,6 @@ export async function POST(request: NextRequest) {
         error: error.message
       }, { status: 500 });
     }
-    
-    console.log('Template güncellendi:', data);
     
     return NextResponse.json({
       success: true,

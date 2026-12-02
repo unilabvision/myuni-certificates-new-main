@@ -1,8 +1,15 @@
 import { createClient } from '@supabase/supabase-js';
+import {
+  CERTIFICATE_SELECT,
+  CERTIFICATE_TEMPLATE_SELECT,
+} from '@/lib/certificate-select';
 
 // Supabase istemcisi
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_IDENTITY_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey =
+  process.env.NEXT_PUBLIC_SUPABASE_IDENTITY_PUBLISHABLE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Template design settings interface
@@ -154,11 +161,9 @@ const getDefaultTexts = (language: string = 'tr') => {
 // Template'i veritabanından getir
 export const getCertificateTemplate = async (organizationSlug: string, templateId?: number): Promise<CertificateTemplate | null> => {
   try {
-    console.log('Template aranıyor:', { organizationSlug, templateId });
-    
     let query = supabase
       .from('certificate_templates')
-      .select('*')
+      .select(CERTIFICATE_TEMPLATE_SELECT)
       .eq('organization_slug', organizationSlug);
 
     if (templateId) {
@@ -182,12 +187,6 @@ export const getCertificateTemplate = async (organizationSlug: string, templateI
       return null;
     }
 
-    console.log('Template bulundu:', data ? { 
-      id: data.id, 
-      name: data.name,
-      design_settings_type: typeof data.design_settings,
-      design_settings_length: data.design_settings ? (typeof data.design_settings === 'string' ? data.design_settings.length : 'object') : 'null'
-    } : null);
     return data;
   } catch (error) {
     console.error('Template getirme hatası:', error);
@@ -200,21 +199,15 @@ export const getCertificateData = async (certificateNumber: string): Promise<Cer
   try {
     const { data, error } = await supabase
       .from('certificates')
-      .select('*')
+      .select(CERTIFICATE_SELECT)
       .eq('certificatenumber', certificateNumber)
       .maybeSingle();
 
     if (error) {
-      console.error('Sertifika sorgu hatası:', error);
-      // Birden fazla satır varsa logla ama null döndür
-      if (error.code === 'PGRST116' || error.message?.includes('multiple')) {
-        console.error('Bu sertifika numarası için birden fazla kayıt bulundu:', certificateNumber);
-      }
       return null;
     }
 
     if (!data) {
-      console.error('Sertifika bulunamadı:', certificateNumber);
       return null;
     }
 
@@ -234,7 +227,7 @@ export const getCertificateData = async (certificateNumber: string): Promise<Cer
       qr_scan_text: data.qr_scan_text || defaultTexts.qr_scan_text,
       skills_label: data.skills_label || defaultTexts.skills_label,
       total_hours_label: data.total_hours_label || defaultTexts.total_hours_label,
-      grade_label: data.grade_label || defaultTexts.grade_label
+      grade_label: defaultTexts.grade_label
     };
 
     return certificateData;
@@ -256,10 +249,7 @@ const loadBackgroundImage = async (imageUrl: string): Promise<HTMLImageElement> 
     const img = new Image();
     img.crossOrigin = 'anonymous';
     
-    img.onload = () => {
-      console.log('Arka plan resmi yüklendi:', { width: img.width, height: img.height, src: imageUrl });
-      resolve(img);
-    };
+    img.onload = () => resolve(img);
     
     img.onerror = (error) => {
       console.error('Arka plan resmi yüklenemedi:', { imageUrl, error });
@@ -405,23 +395,15 @@ export const generateDynamicCertificateCanvas = async (
   if (!ctx) throw new Error('Canvas bağlamı kullanılamıyor');
 
   try {
-    console.log('Dinamik sertifika oluşturuluyor:', {
-      template_name: template.name,
-      background_image: template.background_image,
-      design_settings: template.design_settings
-    });
-    
     // Template design settings'i parse et
     let designSettings: TemplateDesignSettings;
     
     // design_settings zaten obje ise kullan, string ise parse et
     if (typeof template.design_settings === 'object' && template.design_settings !== null) {
       designSettings = template.design_settings as TemplateDesignSettings;
-      console.log('Design settings zaten obje olarak geldi:', designSettings);
     } else if (typeof template.design_settings === 'string') {
       try {
         designSettings = JSON.parse(template.design_settings);
-        console.log('Design settings string olarak parse edildi:', designSettings);
       } catch (parseError) {
         console.error('Design settings parse hatası:', parseError);
         throw new Error('Template design settings parse edilemedi');
@@ -433,12 +415,10 @@ export const generateDynamicCertificateCanvas = async (
     designSettings = normalizeLayoutForRender(designSettings);
     
     // Arka plan resmini yükle
-    console.log('Arka plan resmi yükleniyor:', template.background_image);
     const backgroundImg = await loadBackgroundImage(template.background_image);
     
     // Arka plan görselinin oranını hesapla
     const imageAspectRatio = backgroundImg.naturalWidth / backgroundImg.naturalHeight;
-    console.log('Arka plan görsel oranı:', imageAspectRatio, `(${backgroundImg.naturalWidth}x${backgroundImg.naturalHeight})`);
     
     // Standart çözünürlük ama oranı koruyarak boyut hesapla
     const STANDARD_HEIGHT = 1200;
@@ -447,11 +427,9 @@ export const generateDynamicCertificateCanvas = async (
     // Canvas boyutlarını hesaplanan boyutlara göre ayarla
     canvas.width = calculatedWidth;
     canvas.height = STANDARD_HEIGHT;
-    console.log('Canvas boyutları oran korunarak ayarlandı:', { width: canvas.width, height: canvas.height });
     
     // Arka plan resmini hesaplanan boyuta çiz
     ctx.drawImage(backgroundImg, 0, 0, calculatedWidth, STANDARD_HEIGHT);
-    console.log('Arka plan resmi oran korunarak çizildi');
     
     // Font ailelerini ayarla
     const nameFont = getFontFamily(designSettings.fonts.name);
@@ -513,7 +491,6 @@ export const generateDynamicCertificateCanvas = async (
       ctx.textAlign = (durationPos.align || 'left') as CanvasTextAlign;
       ctx.textBaseline = 'middle';
       ctx.fillText(durationValue, durationPos.x, durationPos.y);
-      console.log('Süre çizildi:', { text: durationValue, x: durationPos.x, y: durationPos.y });
     }
     
     // Başlık pozisyonu
@@ -655,26 +632,16 @@ export const generateCertificateCanvas = async (
       throw new Error('Browser environment gerekli - Server-side rendering desteklenmiyor');
     }
     
-    console.log('Sertifika oluşturuluyor:', {
-      organization_slug: data.organization_slug,
-      template_id: data.template_id,
-      certificate_number: data.certificatenumber
-    });
-
     // Template'i getir
     const template = await getCertificateTemplate(
       data.organization_slug || 'default',
       data.template_id
     );
     
-    console.log('Template bulundu:', template ? 'Evet' : 'Hayır');
-    
     if (template) {
-      console.log('Dinamik template kullanılıyor:', template.name);
       // Dinamik template kullan
       return await generateDynamicCertificateCanvas(data, template);
     } else {
-      console.log('Template bulunamadı, fallback kullanılıyor');
       // Fallback: Basit sertifika
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
@@ -768,7 +735,6 @@ export const generateCertificateCanvas = async (
       ctx.lineWidth = 2;
       ctx.stroke();
       
-      console.log('Fallback sertifika oluşturuldu');
       return canvas;
     }
   } catch (error) {
@@ -850,7 +816,7 @@ export const getAllTemplatesForOrganization = async (organizationSlug: string): 
   try {
     const { data, error } = await supabase
       .from('certificate_templates')
-      .select('*')
+      .select(CERTIFICATE_TEMPLATE_SELECT)
       .eq('organization_slug', organizationSlug)
       .order('is_default', { ascending: false })
       .order('name');
@@ -872,7 +838,7 @@ export const createTemplate = async (templateData: Omit<CertificateTemplate, 'id
     const { data, error } = await supabase
       .from('certificate_templates')
       .insert([templateData])
-      .select()
+      .select(CERTIFICATE_TEMPLATE_SELECT)
       .single();
 
     if (error) {
@@ -893,7 +859,7 @@ export const updateTemplate = async (id: number, templateData: Partial<Certifica
       .from('certificate_templates')
       .update(templateData)
       .eq('id', id)
-      .select()
+      .select(CERTIFICATE_TEMPLATE_SELECT)
       .single();
 
     if (error) {

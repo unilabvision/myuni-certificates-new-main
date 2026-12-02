@@ -4,8 +4,10 @@ import type { NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
 // Middleware için Supabase client (service key kullanılıyor)
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_IDENTITY_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseServiceKey =
+  process.env.SUPABASE_IDENTITY_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
 // Function to check if a string looks like a certificate number
@@ -185,7 +187,6 @@ export function middleware(request: NextRequest) {
 
   // Course-preview route'larını özel olarak handle et
   if (pathname.startsWith('/course-preview/')) {
-    console.log('🔄 Course preview route detected, allowing through for rewrite');
     return NextResponse.next();
   }
 
@@ -196,26 +197,12 @@ export function middleware(request: NextRequest) {
     
     // Check if this looks like a certificate number
     if (looksLikeCertificateNumber(slug)) {
-      console.log('🔍 Potential certificate number detected, finding organization:', slug);
-      
       // Return immediately but trigger async redirect search
       return handleCertificateRedirect(request, slug);
     }
   }
 
   const response = NextResponse.next();
-
-  // Debug logging for development
-  if (process.env.NODE_ENV === 'development') {
-    console.log('🔍 Middleware Debug:', {
-      pathname,
-      isKnownRoute: pathMatches(pathname, knownRoutes),
-      isPublicRoute: pathMatches(pathname, publicRoutes),
-      isAuthRoute: pathMatches(pathname, authRoutes),
-      isPaymentRoute: pathMatches(pathname, paymentRoutes),
-      couldBeProfileSlug: couldBeProfileSlug(pathname),
-    });
-  }
 
   // Handle robots.txt
   if (pathname === '/robots.txt') {
@@ -235,10 +222,8 @@ export function middleware(request: NextRequest) {
   if (!pathMatches(pathname, knownRoutes)) {
     // If not a known route, check if it could be a profile slug
     if (couldBeProfileSlug(pathname)) {
-      console.log('✅ Allowing access to potential profile slug:', pathname);
       return response;
     } else {
-      console.log('❌ Invalid route detected:', pathname);
       return NextResponse.redirect(new URL('/404', request.url));
     }
   }
@@ -247,37 +232,27 @@ export function middleware(request: NextRequest) {
   if (pathMatches(pathname, paymentRoutes)) {
     // Shopier API endpoints should always be accessible (webhooks)
     if (pathname.startsWith('/api/shopier-')) {
-      console.log('✅ Allowing access to Shopier API endpoint');
       return response;
     }
     
     // Payment success/failed pages should be accessible
     if (pathname.includes('/payment-success') || pathname.includes('/payment-failed')) {
-      console.log('✅ Allowing access to payment result page');
       return response;
     }
   }
 
   // Public routes are always allowed
   if (pathMatches(pathname, publicRoutes)) {
-    if (process.env.NODE_ENV === 'development') {
-      console.log('✅ Allowing access to public route');
-    }
     return response;
   }
 
   // For any other routes, continue without auth requirement
-  if (process.env.NODE_ENV === 'development') {
-    console.log('✅ Allowing access to other route');
-  }
   return response;
 }
 
 // Handle certificate number redirect
 async function handleCertificateRedirect(request: NextRequest, certificateNumber: string) {
   try {
-    console.log('🔎 Searching for organization for certificate:', certificateNumber);
-    
     // Veritabanından sertifika numarasına ait organizasyonu bul
     const { data, error } = await supabaseAdmin
       .from('certificates')
@@ -286,7 +261,6 @@ async function handleCertificateRedirect(request: NextRequest, certificateNumber
       .single();
 
     if (error || !data?.organization_slug) {
-      console.log('⚠️ Certificate not found, allowing through for normal handling:', certificateNumber);
       // Eğer sertifika bulunamazsa, normal işleme devam et (sayfa kendisi hata gösterecek)
       return NextResponse.next();
     }
@@ -294,11 +268,9 @@ async function handleCertificateRedirect(request: NextRequest, certificateNumber
     const organizationSlug = data.organization_slug;
     const redirectUrl = new URL(`/${organizationSlug}/${certificateNumber}`, request.url);
     
-    console.log('🎯 Redirecting to:', redirectUrl.pathname);
     return NextResponse.redirect(redirectUrl);
     
-  } catch (error) {
-    console.error('❌ Error in certificate redirect:', error);
+  } catch {
     // Hata durumunda normal işleme devam et
     return NextResponse.next();
   }
