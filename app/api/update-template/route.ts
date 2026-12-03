@@ -1,8 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '../../../lib/supabase';
+import { NextResponse } from 'next/server';
+/* Eski bakım uygulaması güvenlik incelemesi için kaynakta tutuluyor; derlenmez veya çalışmaz.
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+const supabase = null as unknown as SupabaseClient;
 import { CERTIFICATE_TEMPLATE_SELECT } from '@/lib/certificate-select';
 
 export async function POST(request: NextRequest) {
+  return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
   try {
     const { organizationSlug } = await request.json();
     
@@ -133,4 +138,8 @@ export async function POST(request: NextRequest) {
       error: error instanceof Error ? error.message : 'Bilinmeyen hata'
     }, { status: 500 });
   }
+}
+*/
+export async function POST() {
+  return NextResponse.json({ error: 'Not found' }, { status: 404 });
 }

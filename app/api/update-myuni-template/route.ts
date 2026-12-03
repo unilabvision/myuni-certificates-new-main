@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '../../../lib/supabase';
+/* Eski bakım uygulaması güvenlik incelemesi için kaynakta tutuluyor; derlenmez veya çalışmaz.
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+const supabase = null as unknown as SupabaseClient;
 import { CERTIFICATE_TEMPLATE_SELECT } from '@/lib/certificate-select';
 
 export async function POST() {
+  return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
   try {
     // Yeni design settings - description_position aktif, course_name_position eklendi
     const newDesignSettings = {
@@ -140,4 +145,8 @@ export async function POST() {
       error: error instanceof Error ? error.message : 'Bilinmeyen hata'
     }, { status: 500 });
   }
+}
+*/
+export async function POST() {
+  return NextResponse.json({ error: 'Not found' }, { status: 404 });
 }

@@ -26,6 +26,8 @@ import {
 import Link from 'next/link';
 import OrganizationHeader from './header/OrganizationHeader';
 import OrganizationFooter from './header/OrganizationFooter';
+import QRCode from 'qrcode';
+import { normalizeCertificateQrUrl } from '@/lib/certificate-qr';
 
 interface Certificate {
   id: number;
@@ -47,6 +49,7 @@ interface Certificate {
   date_label?: string;
   certificate_number_label?: string;
   qr_scan_text?: string;
+  qr_target_url?: string;
   skills_label?: string;
   total_hours_label?: string;
   grade_label?: string;
@@ -117,6 +120,8 @@ export default function SpecialCertificatePage() {
   const [error, setError] = useState<string | null>(null);
   const [orgColor, setOrgColor] = useState('#990000');
   const [copiedText, setCopiedText] = useState('');
+  const [verificationQrUrl, setVerificationQrUrl] = useState('');
+  const [resourceQrUrl, setResourceQrUrl] = useState('');
 
   useEffect(() => {
     async function fetchCertificate() {
@@ -160,6 +165,40 @@ export default function SpecialCertificatePage() {
 
     fetchCertificate();
   }, [certificatenumber, organizationSlug]);
+
+  useEffect(() => {
+    if (!certificate || typeof window === 'undefined') return;
+
+    let active = true;
+    const generateQrCodes = async () => {
+      try {
+        const verification = await QRCode.toDataURL(window.location.href, {
+          width: 200,
+          margin: 2,
+          errorCorrectionLevel: 'M',
+        });
+        const targetUrl = normalizeCertificateQrUrl(certificate.qr_target_url);
+        const resource = targetUrl
+          ? await QRCode.toDataURL(targetUrl, {
+              width: 200,
+              margin: 2,
+              errorCorrectionLevel: 'M',
+            })
+          : '';
+        if (active) {
+          setVerificationQrUrl(verification);
+          setResourceQrUrl(resource);
+        }
+      } catch (error) {
+        console.error('QR kodları oluşturulamadı:', error);
+      }
+    };
+
+    generateQrCodes();
+    return () => {
+      active = false;
+    };
+  }, [certificate]);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('tr-TR', {
@@ -209,10 +248,6 @@ export default function SpecialCertificatePage() {
     console.error('Error parsing course images:', e);
     courseImages = [];
   }
-
-  // QR Code URL
-  const certificateUrl = typeof window !== 'undefined' ? window.location.href : '';
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(certificateUrl)}`;
 
   if (loading) {
     return (
@@ -515,15 +550,36 @@ export default function SpecialCertificatePage() {
               orgColor={orgColor}
             >
               <div className="text-center">
-                <div className="bg-white p-4 rounded-lg border border-gray-200 dark:border-gray-700 inline-block mb-4">
-                  <img 
-                    src={qrCodeUrl} 
-                    alt="QR Code"
-                    className="w-32 h-32"
-                  />
+                <div className="flex flex-wrap items-start justify-center gap-4 mb-4">
+                  {verificationQrUrl && (
+                    <div>
+                      <div className="bg-white p-4 rounded-lg border border-gray-200 dark:border-gray-700 inline-block">
+                        <img
+                          src={verificationQrUrl}
+                          alt="Sertifika doğrulama QR kodu"
+                          className="w-32 h-32"
+                        />
+                      </div>
+                      <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">Sertifikayı doğrula</p>
+                    </div>
+                  )}
+                  {resourceQrUrl && (
+                    <div>
+                      <div className="bg-white p-4 rounded-lg border border-gray-200 dark:border-gray-700 inline-block">
+                        <img
+                          src={resourceQrUrl}
+                          alt="Sertifika bağlantısı QR kodu"
+                          className="w-32 h-32"
+                        />
+                      </div>
+                      <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                        {certificate.qr_scan_text || 'Bağlantıyı aç'}
+                      </p>
+                    </div>
+                  )}
                 </div>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                  Bu QR kodu tarayarak sertifikayı doğrulayabilirsiniz.
+                  Doğrulama QR kodu bu sertifika sayfasına; bağlantı QR kodu varsa sertifikaya atanmış güvenli HTTPS adresine yönlendirir.
                 </p>
                 
                 <div className="flex flex-col gap-3">

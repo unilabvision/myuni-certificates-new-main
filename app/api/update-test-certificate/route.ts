@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '../../../lib/supabase';
+/* Eski test uygulaması güvenlik incelemesi için kaynakta tutuluyor; derlenmez veya çalışmaz.
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+const supabase = null as unknown as SupabaseClient;
 import { CERTIFICATE_SELECT } from '@/lib/certificate-select';
 
 export async function POST() {
+  return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
   try {
     // Test sertifikasını bul ve güncelle
     const { data: certificates, error: fetchError } = await supabase
@@ -57,4 +62,8 @@ export async function POST() {
       error: error instanceof Error ? error.message : 'Bilinmeyen hata'
     }, { status: 500 });
   }
+}
+*/
+export async function POST() {
+  return NextResponse.json({ error: 'Not found' }, { status: 404 });
 }

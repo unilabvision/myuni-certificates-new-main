@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
-import { CERTIFICATE_SELECT } from '@/lib/certificate-select';
-import { identityAdmin } from '@/lib/identity-admin';
+import {
+  CERTIFICATE_SELECT,
+  CERTIFICATE_TEMPLATE_SELECT,
+} from '@/lib/certificate-select';
+import { getIdentityAdmin } from '@/lib/identity-admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +22,13 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid certificate request' }, { status: 400 });
   }
 
+  let identityAdmin;
+  try {
+    identityAdmin = getIdentityAdmin();
+  } catch {
+    return NextResponse.json({ error: 'Certificate service is unavailable' }, { status: 503 });
+  }
+
   const { data: certificate, error: certificateError } = await identityAdmin
     .from('certificates')
     .select(CERTIFICATE_SELECT)
@@ -34,6 +44,22 @@ export async function GET(
     return NextResponse.json({ error: 'Certificate not found' }, { status: 404 });
   }
 
+  let templateQuery = identityAdmin
+    .from('certificate_templates')
+    .select(CERTIFICATE_TEMPLATE_SELECT)
+    .eq('organization_slug', organization);
+
+  if (certificate.template_id) {
+    templateQuery = templateQuery.eq('id', certificate.template_id);
+  } else {
+    templateQuery = templateQuery.eq('is_default', true);
+  }
+
+  const { data: templates, error: templateError } = await templateQuery.limit(1);
+  if (templateError) {
+    return NextResponse.json({ error: 'Certificate template query failed' }, { status: 500 });
+  }
+
   const { data: organizationData, error: organizationError } = await identityAdmin
     .from('organizations')
     .select('name,primary_color,secondary_color,logo,website')
@@ -47,6 +73,7 @@ export async function GET(
   return NextResponse.json(
     {
       certificate,
+      template: templates?.[0] || null,
       organization: organizationData || null,
       otherCertificates: [],
     },

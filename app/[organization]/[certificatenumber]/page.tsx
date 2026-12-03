@@ -4,7 +4,10 @@ import { useState, useRef, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Download, Share2, Mail, Linkedin, FileImage, FileText, Image as ImageIcon, User, Award, ArrowRight, GraduationCap, Shield } from 'lucide-react';
-import { generateCertificateCanvas } from '../../utils/certificateGenerator';
+import {
+  generateCertificateCanvas,
+  type CertificateTemplate,
+} from '../../utils/certificateGenerator';
 import SpecialCertificatePage from '../../components/SpecialCertificatePage';
 import OrganizationHeader from '../../components/header/OrganizationHeader';
 import OrganizationFooter from '../../components/header/OrganizationFooter';
@@ -30,6 +33,7 @@ interface Certificate {
   date_label?: string;
   certificate_number_label?: string;
   qr_scan_text?: string;
+  qr_target_url?: string;
   skills_label?: string;
   total_hours_label?: string;
   grade_label?: string;
@@ -53,6 +57,7 @@ export default function CertificatePage() {
 
   // All hooks must be at the top level
   const [certificate, setCertificate] = useState<Certificate | null>(null);
+  const [certificateTemplate, setCertificateTemplate] = useState<CertificateTemplate | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -101,6 +106,7 @@ export default function CertificatePage() {
         }
 
         setCertificate(certificateData);
+        setCertificateTemplate((payload.template as CertificateTemplate | null) || null);
         
       } catch {
         setError('Veri alınırken bir hata oluştu.');
@@ -116,7 +122,7 @@ export default function CertificatePage() {
     if (certificate && previewRef.current) {
       const generatePreview = async () => {
         try {
-          const canvas = await generateCertificateCanvas(certificate);
+          const canvas = await generateCertificateCanvas(certificate, certificateTemplate);
           
           if (canvas && canvas.style) {
             canvas.style.maxWidth = '100%';
@@ -146,7 +152,7 @@ export default function CertificatePage() {
       };
       generatePreview();
     }
-  }, [certificate, organizationSlug]);
+  }, [certificate, certificateTemplate, organizationSlug]);
 
   // QR kod oluşturma
   useEffect(() => {
@@ -245,7 +251,7 @@ export default function CertificatePage() {
     
     setIsDownloading(true);
     try {
-      const canvas = await generateCertificateCanvas(certificate);
+      const canvas = await generateCertificateCanvas(certificate, certificateTemplate);
       
       const filename = `${certificate.fullname}_Sertifika`;
       if (format === 'png' || format === 'jpeg') {
@@ -278,101 +284,6 @@ export default function CertificatePage() {
     const body = `Merhaba,\n\n${certificate.fullname} olarak ${certificate.coursename} programını başarıyla tamamladığımı doğrulamak isterim.\n\nSertifikayı görüntülemek ve doğrulamak için aşağıdaki bağlantıyı kullanabilirsiniz:\n${window.location.href}\n\nSertifika Numarası: ${certificate.certificatenumber}\n\nSaygılarımla,`;
     window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
-
-  useEffect(() => {
-    if (certificate && previewRef.current) {
-      const generatePreview = async () => {
-        try {
-          const canvas = await generateCertificateCanvas(certificate);
-          
-          if (canvas && canvas.style) {
-            canvas.style.maxWidth = '100%';
-            canvas.style.width = 'auto';
-            canvas.style.height = 'auto';
-            canvas.style.borderRadius = '12px';
-            canvas.style.boxShadow = '0 10px 25px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)';
-            canvas.style.display = 'block';
-            if (previewRef.current) {
-              previewRef.current.innerHTML = '';
-              previewRef.current.appendChild(canvas);
-            }
-          }
-        } catch (error) {
-          console.error('Canvas oluşturma hatası:', error);
-          // Hata durumunda kullanıcıya bilgi ver
-          if (previewRef.current) {
-            previewRef.current.innerHTML = `
-              <div class="bg-red-50 border border-red-200 rounded-lg p-4 text-center">
-                <div class="text-red-600 font-medium mb-2">Sertifika Önizleme Hatası</div>
-                <div class="text-red-500 text-sm">Sertifika oluşturulamadı. Lütfen sayfayı yenileyin.</div>
-                <div class="text-red-400 text-xs mt-2">Hata: ${error instanceof Error ? error.message : 'Bilinmeyen hata'}</div>
-              </div>
-            `;
-          }
-        }
-      };
-      generatePreview();
-    }
-  }, [certificate, organizationSlug]);
-
-  // QR kod oluşturma
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const generateQRCode = async () => {
-        try {
-          const currentUrl = window.location.href;
-          const isDarkMode = document.documentElement.classList.contains('dark');
-          const qrCodeDataURL = await QRCode.toDataURL(currentUrl, {
-            width: 200,
-            margin: 2,
-            color: {
-              dark: isDarkMode ? '#FFFFFF' : '#000000',
-              light: isDarkMode ? '#000000' : '#FFFFFF'
-            }
-          });
-          setQrCodeUrl(qrCodeDataURL);
-        } catch (error) {
-          console.error('QR kod oluşturma hatası:', error);
-        }
-      };
-      generateQRCode();
-    }
-  }, []);
-
-  // Dark mode değişikliklerini dinle
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const generateQRCode = async () => {
-        try {
-          const currentUrl = window.location.href;
-          const isDarkMode = document.documentElement.classList.contains('dark');
-          const qrCodeDataURL = await QRCode.toDataURL(currentUrl, {
-            width: 200,
-            margin: 2,
-            color: {
-              dark: isDarkMode ? '#FFFFFF' : '#000000',
-              light: isDarkMode ? '#000000' : '#FFFFFF'
-            }
-          });
-          setQrCodeUrl(qrCodeDataURL);
-        } catch (error) {
-          console.error('QR kod oluşturma hatası:', error);
-        }
-      };
-
-      // Dark mode değişikliklerini dinle
-      const observer = new MutationObserver(() => {
-        generateQRCode();
-      });
-
-      observer.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['class']
-      });
-
-      return () => observer.disconnect();
-    }
-  }, []);
 
   // Belirli kurslar için özel sayfa göster
   const specialCourses = [

@@ -3,6 +3,10 @@ import {
   CERTIFICATE_SELECT,
   CERTIFICATE_TEMPLATE_SELECT,
 } from '@/lib/certificate-select';
+import {
+  drawCertificateQrCode,
+  type CertificateQrPosition,
+} from '@/lib/certificate-qr';
 
 // Supabase istemcisi
 const supabaseUrl =
@@ -46,6 +50,7 @@ interface TemplateDesignSettings {
     certificate_no_position: PositionConfig;
     course_name_position: PositionConfig;
     duration_position?: PositionConfig;
+    qr_code_position?: CertificateQrPosition;
   };
   font_sizes: {
     date: number;
@@ -69,7 +74,7 @@ interface PositionConfig {
   y_manual?: number;
 }
 
-interface CertificateTemplate {
+export interface CertificateTemplate {
   id: number;
   name: string;
   description: string | null;
@@ -104,6 +109,7 @@ interface Certificate {
   date_label?: string;
   certificate_number_label?: string;
   qr_scan_text?: string;
+  qr_target_url?: string;
   skills_label?: string;
   total_hours_label?: string;
   grade_label?: string;
@@ -291,6 +297,17 @@ const DEFAULT_DESCRIPTION_POSITION: PositionConfig = {
   y_manual: 50,
 };
 
+const DEFAULT_QR_POSITION: CertificateQrPosition = {
+  x: 90,
+  y: 74,
+  enabled: true,
+  x_manual: 90,
+  y_manual: 74,
+  size: 10,
+  show_label: true,
+  show_hostname: true,
+};
+
 const asFiniteNumber = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
@@ -376,6 +393,14 @@ const normalizeLayoutForRender = (settings: TemplateDesignSettings): TemplateDes
         !duration || duration.enabled === false
           ? { ...DEFAULT_DURATION_POSITION }
           : { ...duration, enabled: true },
+      qr_code_position: {
+        ...DEFAULT_QR_POSITION,
+        ...(layout.qr_code_position || {}),
+        size: Math.min(
+          24,
+          Math.max(6, asFiniteNumber(layout.qr_code_position?.size, DEFAULT_QR_POSITION.size || 10))
+        ),
+      },
     },
   };
 };
@@ -598,6 +623,16 @@ export const generateDynamicCertificateCanvas = async (
       ctx.textBaseline = 'middle';
       ctx.fillText(instructorName, signaturePos.x, signaturePos.y);
     }
+
+    await drawCertificateQrCode({
+      ctx,
+      canvasWidth: canvas.width,
+      canvasHeight: canvas.height,
+      targetUrl: data.qr_target_url,
+      label: data.qr_scan_text,
+      language: data.language,
+      position: layout.qr_code_position || DEFAULT_QR_POSITION,
+    });
     
   } catch (error) {
     console.error('Dinamik sertifika oluşturma hatası:', error);
@@ -624,7 +659,8 @@ export const generateDynamicCertificateCanvas = async (
 
 // Ana sertifika oluşturma fonksiyonu
 export const generateCertificateCanvas = async (
-  data: Certificate
+  data: Certificate,
+  templateOverride?: CertificateTemplate | null
 ): Promise<HTMLCanvasElement> => {
   try {
     // Browser environment kontrolü
@@ -633,10 +669,10 @@ export const generateCertificateCanvas = async (
     }
     
     // Template'i getir
-    const template = await getCertificateTemplate(
-      data.organization_slug || 'default',
-      data.template_id
-    );
+    const template =
+      templateOverride === undefined
+        ? await getCertificateTemplate(data.organization_slug || 'default', data.template_id)
+        : templateOverride;
     
     if (template) {
       // Dinamik template kullan
@@ -725,6 +761,16 @@ export const generateCertificateCanvas = async (
       ctx.fillStyle = '#64748b';
       ctx.font = '400 18px system-ui, sans-serif';
       ctx.fillText('Bu sertifika elektronik olarak oluşturulmuştur', canvas.width / 2, 750);
+
+      await drawCertificateQrCode({
+        ctx,
+        canvasWidth: canvas.width,
+        canvasHeight: canvas.height,
+        targetUrl: data.qr_target_url,
+        label: data.qr_scan_text,
+        language: data.language,
+        position: DEFAULT_QR_POSITION,
+      });
       
       // Sağ alt köşe dekoratif element
       ctx.fillStyle = '#f1f5f9';

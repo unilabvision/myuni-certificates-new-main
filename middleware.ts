@@ -118,6 +118,20 @@ const knownRoutes = [
   '/api(.*)',
 ];
 
+// Eski geliştirme/bakım uçları kimlik doğrulamasız veritabanı yazımı yapıyordu.
+// Halka açık sertifika uygulamasında tüm bu uçlar kalıcı olarak dış erişime kapalıdır.
+const disabledDatabaseMutationRoutes = new Set([
+  '/api/add-description-column',
+  '/api/create-myuni-template',
+  '/api/manual-schema-update',
+  '/api/test-template',
+  '/api/update-database-schema',
+  '/api/update-design-settings',
+  '/api/update-myuni-template',
+  '/api/update-template',
+  '/api/update-test-certificate',
+]);
+
 // Function to check if a route could be a profile slug or certificate route
 function couldBeProfileSlug(pathname: string): boolean {
   const parts = pathname.split('/').filter(Boolean);
@@ -174,6 +188,10 @@ function couldBeProfileSlug(pathname: string): boolean {
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (disabledDatabaseMutationRoutes.has(pathname)) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
 
   // Ana sayfa için /en yönlendirmesini engelle
   if (pathname === '/') {

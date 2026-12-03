@@ -1,7 +1,23 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getCertificateTemplate, getAllTemplatesForOrganization } from '../../utils/certificateGenerator';
+import { NextResponse } from 'next/server';
+/* Eski test uygulaması güvenlik incelemesi için kaynakta tutuluyor; derlenmez veya çalışmaz.
+
+type DisabledTemplate = {
+  id: number;
+  name: string;
+  description: string | null;
+  background_image: string;
+  is_default: boolean;
+  design_settings: string;
+  created_at: string;
+  updated_at: string;
+};
+
+const getCertificateTemplate = async (_organizationSlug: string): Promise<DisabledTemplate | null> => null;
+const getAllTemplatesForOrganization = async (_organizationSlug: string): Promise<DisabledTemplate[]> => [];
 
 export async function GET(request: NextRequest) {
+  return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
   try {
     const { searchParams } = new URL(request.url);
     const organizationSlug = searchParams.get('org') || 'massive-bioinformatics';
@@ -54,4 +70,8 @@ export async function GET(request: NextRequest) {
       timestamp: new Date().toISOString()
     }, { status: 500 });
   }
+}
+*/
+export async function GET() {
+  return NextResponse.json({ error: 'Not found' }, { status: 404 });
 }
